@@ -1,14 +1,12 @@
-
 Name:		nvml
-Version:	1.2.1
-Release:	4%{?dist}
+Version:	1.3
+Release:	3%{?dist}
 Summary:	Non-Volatile Memory Library
 License:	BSD
 URL:		http://pmem.io/nvml
 Source0:	https://github.com/pmem/%{name}/archive/%{version}.tar.gz#/%{name}-%{version}.tar.gz
-Patch0:		aabd4d2-test-do-not-run-pool_lock-test-as-root.patch
-Patch1:		cb2e8d2-test-limit-number-of-arenas-in-vmem_stats.patch
-Patch2:		670e94e-pmempool-fix-mapping-type-in-pool_params_parse.patch
+Patch0:		fbef3ef-rpmemd-fix-potential-memory-leak.patch
+Patch1:		14a76ef-rpmem_fip-return-failure-for-a-failed-allocation.patch
 
 BuildRequires:	glibc-devel
 BuildRequires:	autoconf
@@ -16,11 +14,13 @@ BuildRequires:	automake
 BuildRequires:	man
 BuildRequires:	pkgconfig
 BuildRequires:	doxygen
+BuildRequires:	gdb
 
+%define min_libfabric_ver 1.4.2
+BuildRequires:	libfabric-devel >= %{min_libfabric_ver}
 
 # Debug variants of the libraries should be filtered out of the provides.
 %global __provides_exclude_from ^%{_libdir}/nvml_debug/.*\\.so.*$
-
 
 # By design, NVML does not support any 32-bit architecture.
 # Due to dependency on xmmintrin.h and some inline assembly, it can be
@@ -504,6 +504,81 @@ debug version is to set the environment variable LD_LIBRARY_PATH to
 %license LICENSE
 %doc ChangeLog CONTRIBUTING.md README.md
 
+%package -n librpmem
+Summary: Remote Access to Persistent Memory library
+Group: System Environment/Libraries
+Requires: libfabric >= %{min_libfabric_ver}
+Requires: openssh-clients
+%description -n librpmem
+The librpmem library provides low-level support for remote access
+to persistent memory utilizing RDMA-capable NICs. It can be used
+to replicate peristent memory regions over RDMA protocol.
+
+%files -n librpmem
+%defattr(-,root,root,-)
+%{_libdir}/librpmem.so.*
+%license LICENSE
+%doc ChangeLog CONTRIBUTING.md README.md
+
+
+%package -n librpmem-devel
+Summary: Development files for the Remote Access to Persistent Memory library
+Group: Development/Libraries
+Requires: librpmem = %{version}-%{release}
+%description -n librpmem-devel
+The librpmem library provides low-level support for remote access
+to persistent memory utilizing RDMA-capable NICs. It can be used
+to replicate peristent memory regions over RDMA protocol.
+
+This sub-package contains libraries and header files for developing
+applications that want to specifically make use of librpmem.
+
+%files -n librpmem-devel
+%defattr(-,root,root,-)
+%{_libdir}/librpmem.so
+%{_libdir}/pkgconfig/librpmem.pc
+%{_includedir}/librpmem.h
+%{_mandir}/man3/librpmem.3.gz
+%license LICENSE
+%doc ChangeLog CONTRIBUTING.md README.md
+
+
+%package -n librpmem-debug
+Summary: Debug variant of the Remote Access to Persistent Memory library
+Group: Development/Libraries
+Requires: librpmem = %{version}-%{release}
+%description -n librpmem-debug
+The librpmem library provides low-level support for remote access
+to persistent memory utilizing RDMA-capable NICs. It can be used
+to replicate peristent memory regions over RDMA protocol.
+
+This sub-package contains debug variant of the library, providing
+run-time assertions and trace points. The typical way to access the
+debug version is to set the environment variable LD_LIBRARY_PATH to
+/usr/lib64/nvml_debug.
+
+%files -n librpmem-debug
+%defattr(-,root,root,-)
+%dir %{_libdir}/nvml_debug
+%{_libdir}/nvml_debug/librpmem.so
+%{_libdir}/nvml_debug/librpmem.so.*
+%license LICENSE
+%doc ChangeLog CONTRIBUTING.md README.md
+
+
+%package -n rpmemd
+Group: System Environment/Base
+Summary: Target node process executed by librpmem
+Requires: libpmem >= %{version}-%{release}
+Requires: libfabric >= %{min_libfabric_ver}
+%description -n rpmemd
+The rpmemd process is executed on a target node by librpmem library
+and facilitates access to persistent memory over RDMA.
+
+%files -n rpmemd
+%{_bindir}/rpmemd
+%{_mandir}/man1/rpmemd.1.gz
+
 
 %package tools
 Summary: Utilities for Persistent Memory
@@ -536,7 +611,6 @@ Useful applications for administration and diagnosis of persistent memory.
 %setup -q -n %{name}-%{version}
 %patch0 -p1
 %patch1 -p1
-%patch2 -p1
 
 %build
 # Currently, NVML makefiles do not allow to easily override CFLAGS,
@@ -565,7 +639,8 @@ cp utils/nvml.magic %{buildroot}%{_datadir}/nvml/
 
 
 %check
-cp src/test/testconfig.sh.example src/test/testconfig.sh
+echo "PMEM_FS_DIR=/tmp" > src/test/testconfig.sh
+echo "PMEM_FS_DIR_FORCE_PMEM=1" >> src/test/testconfig.sh
 make check
 
 
@@ -583,7 +658,8 @@ make check
 %postun -n libvmmalloc -p /sbin/ldconfig
 %post   -n libpmempool -p /sbin/ldconfig
 %postun -n libpmempool -p /sbin/ldconfig
-
+%post   -n librpmem -p /sbin/ldconfig
+%postun -n librpmem -p /sbin/ldconfig
 
 %if 0%{?__debug_package} == 0
 %debug_package
@@ -591,6 +667,18 @@ make check
 
 
 %changelog
+* Thu Oct 19 2017 Jeff Moyer <jmoyer@redhat.com> - 1.3-3.el7
+- fix up issues found by the clang static checker
+- Related: rhbz#1455216
+
+* Wed Oct 18 2017 Jeff Moyer <jmoyer@redhat.com> - 1.3-2.el7
+- pull in spec changes from upstream
+- Related: rhbz#1455216
+
+* Mon Oct 16 2017 Jeff Moyer <jmoyer@redhat.com> - 1.3-1.el7
+- rebase to version 1.3
+- Resolves: rhbz#1455216
+
 * Wed Apr 05 2017 Jeff Moyer <jmoyer@redhat.com> - 1.2.1-4.el7
 - Fix mapping type in pool params parse
 - Resolves: bz#1436820
