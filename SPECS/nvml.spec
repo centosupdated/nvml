@@ -1,20 +1,13 @@
 
 # rpmbuild options:
-#   --with | --without fabric
 #   --with | --without ndctl
 
 # do not terminate build if files in the $RPM_BUILD_ROOT
-# directory are not found in %%files (without fabric case)
+# directory are not found in %%files (without pmemcheck case)
 %define _unpackaged_files_terminate_build 0
 
 # disable 'make check'
 %define _skip_check 1
-
-%if (0%{?suse_version} > 1315) || (0%{?fedora} >= 27) || (0%{?rhel} >= 7)
-%bcond_without fabric
-%else
-%bcond_with fabric
-%endif
 
 # by default build with ndctl, unless explicitly disabled
 %bcond_without ndctl
@@ -23,13 +16,12 @@
 # pmemcheck is not packaged by Fedora
 %bcond_with pmemcheck
 
-%define min_libfabric_ver 1.4.2
 %define min_ndctl_ver 60.1
-%define upstreamversion 1.10
+%define upstreamversion 1.10.1
 
 Name:		nvml
-Version:	1.10
-Release:	10%{?dist}
+Version:	1.10.1
+Release:	1%{?dist}
 Summary:	Persistent Memory Development Kit (formerly NVML)
 License:	BSD
 URL:		http://pmem.io/pmdk
@@ -43,9 +35,7 @@ Source1:	pmdk-%{version}-man.tar.gz
 # do_open passes "attr" to util_pool_open which potentially reads that object
 # but do_open never initializes "attr"
 # may read that object
-Patch0:         0001-test-util_badblock-don-t-pass-uninitialized-attr.patch
-Patch1:         0001-common-fix-a-mismatch-between-prototype-and-body.patch
-Patch2:         Makefile-bypass-check-doc-in-check.patch
+Patch0:         Makefile-bypass-check-doc-in-check.patch
 
 
 BuildRequires:	gcc
@@ -61,10 +51,6 @@ BuildRequires:	groff
 %if %{with ndctl}
 BuildRequires:	ndctl-devel >= %{min_ndctl_ver}
 BuildRequires:	daxctl-devel >= %{min_ndctl_ver}
-%endif
-
-%if %{with fabric}
-BuildRequires:	libfabric-devel >= %{min_libfabric_ver}
 %endif
 
 # for tests
@@ -524,8 +510,6 @@ provided in the command line options to check whether files are in a consistent 
 %prep
 %setup -q -n pmdk-%{upstreamversion}
 %patch0 -p1
-%patch1 -p1
-%patch2 -p1
 
 
 %build
@@ -608,9 +592,19 @@ mkdir -p %{buildroot}%{_mandir}
 
 
 %changelog
-* Fri Sep 17 2021 Bryan Gurney <bgurney@redhat.com> - 1.10-10
+* Thu Oct 14 2021 Bryan Gurney <bgurney@redhat.com> - 1.10.1-1
+- Update to PMDK version 1.10.1
+- Related: rhbz#1874208
+- Remove BuildRequires line for libfabric-devel
+- Related: rhbz#2009502
+
+* Mon Oct 04 2021 Bryan Gurney <bgurney@redhat.com> - 1.10-11
+- Do not generate librpmem man pages
+- Related: rhbz#2002998
+
+* Thu Sep 16 2021 Bryan Gurney <bgurney@redhat.com> - 1.10-10
 - Do not build librpmem packages
-- Related: rhbz#1965647
+- Related: rhbz#2002998
 
 * Mon Aug 09 2021 Mohan Boddu <mboddu@redhat.com> - 1.10-9
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
