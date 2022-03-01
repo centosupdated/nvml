@@ -21,7 +21,7 @@
 
 Name:		nvml
 Version:	1.10.1
-Release:	1%{?dist}
+Release:	2%{?dist}
 Summary:	Persistent Memory Development Kit (formerly NVML)
 License:	BSD
 URL:		http://pmem.io/pmdk
@@ -36,6 +36,7 @@ Source1:	pmdk-%{version}-man.tar.gz
 # but do_open never initializes "attr"
 # may read that object
 Patch0:         Makefile-bypass-check-doc-in-check.patch
+Patch1:         pmdk-1.10.1-use_ddebug_instead_of_debug_cflags.patch
 
 
 BuildRequires:	gcc
@@ -510,6 +511,7 @@ provided in the command line options to check whether files are in a consistent 
 %prep
 %setup -q -n pmdk-%{upstreamversion}
 %patch0 -p1
+%patch1 -p1
 
 
 %build
@@ -592,6 +594,10 @@ mkdir -p %{buildroot}%{_mandir}
 
 
 %changelog
+* Mon Feb 07 2022 Bryan Gurney <bgurney@redhat.com> - 1.10.1-2
+- Use DDEBUG in Makefile.inc instead of DEBUG_CFLAGS
+- Related: rhbz#2044882
+
 * Thu Oct 14 2021 Bryan Gurney <bgurney@redhat.com> - 1.10.1-1
 - Update to PMDK version 1.10.1
 - Related: rhbz#1874208
