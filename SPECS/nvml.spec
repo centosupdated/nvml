@@ -17,11 +17,11 @@
 %bcond_with pmemcheck
 
 %define min_ndctl_ver 60.1
-%define upstreamversion 1.10.1
+%define upstreamversion 1.12.1
 
 Name:		nvml
-Version:	1.10.1
-Release:	2%{?dist}
+Version:	1.12.1
+Release:	1%{?dist}
 Summary:	Persistent Memory Development Kit (formerly NVML)
 License:	BSD
 URL:		http://pmem.io/pmdk
@@ -36,11 +36,12 @@ Source1:	pmdk-%{version}-man.tar.gz
 # but do_open never initializes "attr"
 # may read that object
 Patch0:         Makefile-bypass-check-doc-in-check.patch
-Patch1:         pmdk-1.10.1-use_ddebug_instead_of_debug_cflags.patch
+Patch1:         pmdk-1.12.1-use_ddebug_instead_of_debug_cflags.patch
 
 
 BuildRequires:	gcc
 BuildRequires:	make
+BuildRequires:	cmake
 BuildRequires:	glibc-devel
 BuildRequires:	autoconf
 BuildRequires:	automake
@@ -594,6 +595,10 @@ mkdir -p %{buildroot}%{_mandir}
 
 
 %changelog
+* Tue Oct 18 2022 Bryan Gurney <bgurney@redhat.com > 1.12.1-1
+- Update to PMDK version 1.12.1
+- Related: rhbz#2111431
+
 * Mon Feb 07 2022 Bryan Gurney <bgurney@redhat.com> - 1.10.1-2
 - Use DDEBUG in Makefile.inc instead of DEBUG_CFLAGS
 - Related: rhbz#2044882
